@@ -16,6 +16,7 @@ Always treat `docs/specs/` as the authoritative specification:
 4. **Fail-safe secrets & auth:** Never hardcode credentials, tenant IDs, client IDs, API keys, or personal emails. Gate any local dev auth bypass strictly behind explicit `false`-by-default settings.
 5. **Verify changes:** Add or update unit/integration tests alongside code changes and run the relevant test suite (`pytest`, linters, type checks, or frontend checks) before finishing.
 6. **Reuse receipt corpus checks:** Run `PYTHONPATH=. python scripts/inspect_receipts.py <pdf-directory> --details` for local PDF parser investigations. The utility reports parser/checksum aggregates and sanitized per-file metadata without printing receipt text; do not replace it with ad hoc scripts.
+7. **Persistence workflow:** Use SQLite for local/tests and PostgreSQL in deployed environments. Apply production schema changes with `alembic upgrade head`; do not rely on application startup table creation in production.
 
 ## Recommended Implementation Order
 1. Spec 01 + Spec 04 (Backend API, Entra ID auth + email allowlist, domain optimization engine, and BILLA/BIPA PDF parser + fixtures)

@@ -10,12 +10,12 @@ from pydantic import BaseModel
 from app.api.deps import current_principal
 from app.core.config import Settings, get_settings
 from app.core.security import Principal
-from app.db.repository import InMemoryRepository
+from app.db.deps import get_repository
+from app.db.repository import SqlAlchemyRepository
 from app.domain.optimization import analyze_receipts
 from app.services.parser.billa_parser import parse_receipt_text
 
 router = APIRouter(prefix="/api/v1")
-repo = InMemoryRepository()
 
 
 class AnalyzeRequest(BaseModel):
@@ -34,6 +34,7 @@ async def upload_receipt(
     file: Annotated[UploadFile, File()],
     principal: Annotated[Principal, Depends(current_principal)],
     settings: Settings = Depends(get_settings),
+    repo: SqlAlchemyRepository = Depends(get_repository),
 ) -> object:
     if file.content_type != "application/pdf":
         raise HTTPException(status_code=422, detail="Only application/pdf uploads are accepted")
@@ -57,6 +58,7 @@ async def upload_receipt(
 @router.get("/receipts")
 async def list_receipts(
     principal: Annotated[Principal, Depends(current_principal)],
+    repo: SqlAlchemyRepository = Depends(get_repository),
     start: date | None = Query(default=None, alias="from"),
     end: date | None = Query(default=None, alias="to"),
 ) -> list[object]:
@@ -64,7 +66,11 @@ async def list_receipts(
 
 
 @router.get("/receipts/{receipt_id}")
-async def get_receipt(receipt_id: UUID, principal: Annotated[Principal, Depends(current_principal)]) -> object:
+async def get_receipt(
+    receipt_id: UUID,
+    principal: Annotated[Principal, Depends(current_principal)],
+    repo: SqlAlchemyRepository = Depends(get_repository),
+) -> object:
     receipt = repo.get_receipt(principal.owner_id, receipt_id)
     if receipt is None:
         raise HTTPException(status_code=404, detail="Receipt not found")
@@ -72,7 +78,11 @@ async def get_receipt(receipt_id: UUID, principal: Annotated[Principal, Depends(
 
 
 @router.delete("/receipts/{receipt_id}", status_code=204)
-async def delete_receipt(receipt_id: UUID, principal: Annotated[Principal, Depends(current_principal)]) -> None:
+async def delete_receipt(
+    receipt_id: UUID,
+    principal: Annotated[Principal, Depends(current_principal)],
+    repo: SqlAlchemyRepository = Depends(get_repository),
+) -> None:
     if not repo.delete_receipt(principal.owner_id, receipt_id):
         raise HTTPException(status_code=404, detail="Receipt not found")
 
@@ -81,6 +91,7 @@ async def delete_receipt(receipt_id: UUID, principal: Annotated[Principal, Depen
 async def analyze(
     request: AnalyzeRequest,
     principal: Annotated[Principal, Depends(current_principal)],
+    repo: SqlAlchemyRepository = Depends(get_repository),
 ) -> object:
     receipts = repo.list_receipts(principal.owner_id)
     if request.receipt_ids is not None:
@@ -89,7 +100,11 @@ async def analyze(
 
 
 @router.get("/optimizations/{report_id}")
-async def get_report(report_id: UUID, principal: Annotated[Principal, Depends(current_principal)]) -> object:
+async def get_report(
+    report_id: UUID,
+    principal: Annotated[Principal, Depends(current_principal)],
+    repo: SqlAlchemyRepository = Depends(get_repository),
+) -> object:
     report = repo.get_report(principal.owner_id, report_id)
     if report is None:
         raise HTTPException(status_code=404, detail="Optimization report not found")
