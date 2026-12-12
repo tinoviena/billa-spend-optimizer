@@ -4,7 +4,11 @@ NOISE = re.compile(r"(QR|www\.billa\.at/umfrage|GROSSE KUND|Playmobil Treuepunkt
 
 
 def clean_text(text: str) -> str:
-    return "\n".join(line.strip() for line in text.splitlines() if line.strip() and not NOISE.search(line))
+    return "\n".join(
+        line.replace("\xa0", " ").strip()
+        for line in text.splitlines()
+        if line.strip() and not NOISE.search(line)
+    )
 
 
 def split_zones(text: str) -> dict[str, str]:

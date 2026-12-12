@@ -1,7 +1,7 @@
 # Deferred backend work
 
 - ## November 2026 real-receipt findings
-  - [ ] [#1](https://github.com/tinoviena/billa-spend-optimizer/issues/1) All 11 November PDFs currently land in `needs_ai_repair`; every deterministic line-total check fails.
+  - [x] [#1](https://github.com/tinoviena/billa-spend-optimizer/issues/1) All 11 November PDFs now pass deterministic line-total reconciliation.
   - [ ] [#2](https://github.com/tinoviena/billa-spend-optimizer/issues/2) Two-page BILLA PDFs repeat/introduce subtotal, payment, and loyalty-summary rows; current item scan counts non-item rows.
   - [ ] [#3](https://github.com/tinoviena/billa-spend-optimizer/issues/3) BILLA product rows use split quantity blocks (`2 x 1.03` followed by the product row) and split `IC`/`CV` prefixes; reassemble statefully before amount parsing.
   - [ ] [#4](https://github.com/tinoviena/billa-spend-optimizer/issues/4) Weighted rows include `(N)`, `(B)`, and `(PT)` tare lines; associate net weight with the following product and ignore gross/tare rows.

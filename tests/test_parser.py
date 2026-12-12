@@ -72,3 +72,59 @@ def test_parser_extracts_vat_table_and_marks_mismatch() -> None:
     )
     assert invalid.parse_status == "needs_ai_repair"
     assert "VAT reconciliation check failed" in invalid.warnings
+
+
+def test_billa_subtotal_is_not_final_total_and_receipt_discount_is_counted() -> None:
+    receipt = parse_receipt_text(
+        "BILLA\nDatum: 21.11.2026\n"
+        "Item A 4.79 B\nItem B 2.29 H\n"
+        "Zwischensumme EUR 7.08\n"
+        "Tiefkühl Rabatt 25% -1.00\n"
+        "Summe EUR 6.08\n"
+        "B: 10.00% 5.00 = 0.50\n"
+        "C: 20.00% 4.65 = 0.93",
+        "owner",
+    )
+    assert receipt.total_amount == Decimal("6.08")
+    assert receipt.receipt_level_discounts == [Decimal("-1.00")]
+    assert receipt.parse_status == "needs_ai_repair"
+    assert "Deterministic line-item sum check failed" not in receipt.warnings
+
+
+def test_bipa_coupon_before_sum_is_receipt_level_discount() -> None:
+    receipt = parse_receipt_text(
+        "BIPA\nDatum: 14.11.2026\n"
+        "1 Shampoo 5.79 5.79 B\n"
+        "1 Soap 3.89 3.89 B\n"
+        "25% PERSIL -3.75 -3.75\n"
+        "Summe EUR 5.93",
+        "owner",
+    )
+    assert receipt.receipt_level_discounts == [Decimal("-3.75")]
+    assert receipt.total_amount == Decimal("5.93")
+
+
+def test_nbsp_action_rows_attach_and_standalone_quantity_rows_are_ignored() -> None:
+    receipt = parse_receipt_text(
+        "BILLA\nDatum: 01.01.2026\n"
+        "Item 3.99 B\nGRATIS\u00a0AKTION\u00a0\u00a0B\u00a0\u00a0-1.33\n"
+        "-3 x 0.25\nEINWEGPFAND\u00a0\u00a0D\u00a0\u00a0-0.75\n"
+        "Summe EUR 1.91",
+        "owner",
+    )
+    assert len(receipt.line_items) == 2
+    assert receipt.line_items[0].discount_applied == Decimal("-1.33")
+    assert receipt.line_items[1].is_deposit
+    assert receipt.line_items[1].line_total == Decimal("-0.75")
+    assert receipt.parse_status == "verified"
+
+
+def test_percent_in_product_label_is_not_receipt_discount() -> None:
+    receipt = parse_receipt_text(
+        "BILLA\nDatum: 01.01.2026\n"
+        "IC CV Jogh. grie. Art 2% H 3.23\n"
+        "Summe EUR 3.23",
+        "owner",
+    )
+    assert receipt.receipt_level_discounts == []
+    assert receipt.parse_status == "verified"

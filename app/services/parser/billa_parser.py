@@ -26,8 +26,16 @@ def parse_receipt_text(
 ) -> Receipt:
     text = clean_text(text)
     lines = text.splitlines()
-    total_match = re.search(r"(?:Summe|Gesamt)\s*(?:EUR)?\s*" + MONEY, text, re.I)
+    total_matches = list(re.finditer(r"^\s*Summe\b.*?" + MONEY + r"\s*$", text, re.I | re.M))
+    total_match = total_matches[-1] if total_matches else re.search(
+        r"^\s*Gesamt\b.*?" + MONEY + r"\s*$", text, re.I | re.M
+    )
     total = decimal(total_match.group(1)) if total_match else Decimal("0")
+    final_sum_index = _line_index(lines, r"^\s*Summe\b")
+    subtotal_index = _line_index(lines, r"^\s*Zwischensumme\b")
+    item_end = subtotal_index if subtotal_index is not None else final_sum_index
+    if item_end is None:
+        item_end = len(lines)
     date_match = re.search(r"Datum:\s*(\d{2})[./](\d{2})[./](\d{4})", text, re.I)
     receipt_date = datetime.strptime(".".join(date_match.groups()), "%d.%m.%Y").date() if date_match else None
     store = "BIPA" if re.search(r"\bBIPA\b", text, re.I) else "BILLA"
@@ -39,17 +47,18 @@ def parse_receipt_text(
     oes_bisher = _integer(text, r"(?:Ös bisher|oes bisher)\s*:?\s*(\d+)")
     oes_total = _integer(text, r"(?:Ös gesamt|oes gesamt)\s*:?\s*(\d+)")
     vat_breakdown = _parse_vat_breakdown(lines)
-    receipt_level_discounts = [
-        decimal(match.group(1))
-        for line in lines
-        if re.search(r"Rabatt|Gutschein|Bon\b", line, re.I)
-        and (match := re.search(MONEY + r"\s*$", line))
-    ]
+    receipt_level_discounts = _parse_receipt_level_discounts(
+        lines,
+        subtotal_index,
+        final_sum_index,
+    )
     items: list[ReceiptLineItem] = []
-    for line in lines:
+    for line in lines[:item_end]:
         if re.search(
             r"BILLA BON.*0[.,]00|Zwischensumme|Summe|MwSt|Gegeben|Ös bisher|Ös gesamt|"
-            r"Rabattsammler|Rabatt|Gutschein|Bon\b|^[BCDGH]\s*:",
+            r"Rabattsammler|Rabatt|Gutschein|Bon\b|^[BCDGH]\s*:|"
+            r"^\s*-?\d+(?:[.,]\d+)?\s*x\s+\d+(?:[.,]\d+)?\s*$|"
+            r"^\s*\d+\s*%",
             line,
             re.I,
         ):
@@ -143,12 +152,38 @@ def _integer(text: str, pattern: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
+def _line_index(lines: list[str], pattern: str) -> int | None:
+    compiled = re.compile(pattern, re.I)
+    return next((index for index, line in enumerate(lines) if compiled.search(line)), None)
+
+
+def _parse_receipt_level_discounts(
+    lines: list[str],
+    subtotal_index: int | None,
+    final_sum_index: int | None,
+) -> list[Decimal]:
+    start = subtotal_index + 1 if subtotal_index is not None else 0
+    end = final_sum_index if final_sum_index is not None else len(lines)
+    discounts: list[Decimal] = []
+    for line in lines[start:end]:
+        if re.search(r"^\s*[BCDGH]\s*:", line, re.I):
+            continue
+        if re.search(r"Preiskorrektur|GRATIS AKTION|NIMM MEHR|EINWEGPFAND|PFANDARTIKEL", line, re.I):
+            continue
+        if not re.search(r"Rabatt|Gutschein|Bon\b|^\s*\d+\s*%", line, re.I):
+            continue
+        match = re.search(MONEY + r"\s*$", line)
+        if match:
+            discounts.append(decimal(match.group(1)))
+    return discounts
+
+
 def _parse_vat_breakdown(lines: list[str]) -> list[VatBreakdown]:
     result: list[VatBreakdown] = []
     for line in lines:
         match = re.search(
             r"\b([BCDGH])\s*:?\s*(\d+(?:[.,]\d+)?)%\s+"
-            r"(-?\d+(?:[.,]\d+))\s+(-?\d+(?:[.,]\d+))"
+            r"(-?\d+(?:[.,]\d+))\s+(?:=\s*)?(-?\d+(?:[.,]\d+))"
             r"(?:\s+(-?\d+(?:[.,]\d+)))?\s*$",
             line,
             re.I,

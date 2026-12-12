@@ -15,6 +15,7 @@ Always treat `docs/specs/` as the authoritative specification:
 3. **Deterministic math over LLM math:** All monetary totals, VAT checks, Ös thresholds (`125`, `250`, `400`), Clever-vs.-20%-brand comparisons (`p_clever > 0.8 * p_brand`), and bundling calculations must be deterministic Python/TypeScript code—never delegated to an LLM.
 4. **Fail-safe secrets & auth:** Never hardcode credentials, tenant IDs, client IDs, API keys, or personal emails. Gate any local dev auth bypass strictly behind explicit `false`-by-default settings.
 5. **Verify changes:** Add or update unit/integration tests alongside code changes and run the relevant test suite (`pytest`, linters, type checks, or frontend checks) before finishing.
+6. **Reuse receipt corpus checks:** Run `PYTHONPATH=. python scripts/inspect_receipts.py <pdf-directory> --details` for local PDF parser investigations. The utility reports parser/checksum aggregates and sanitized per-file metadata without printing receipt text; do not replace it with ad hoc scripts.
 
 ## Recommended Implementation Order
 1. Spec 01 + Spec 04 (Backend API, Entra ID auth + email allowlist, domain optimization engine, and BILLA/BIPA PDF parser + fixtures)
