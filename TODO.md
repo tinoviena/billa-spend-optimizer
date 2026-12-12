@@ -8,7 +8,7 @@
   - [ ] [#5](https://github.com/tinoviena/billa-spend-optimizer/issues/5) Action/deposit rows include `Preiskorrektur`, `GRATIS AKTION`, `NIMM MEHR`, and `EINWEGPFAND`; preserve them as separate adjustments/deposit items instead of attaching every negative row to the prior item.
   - [ ] Actual VAT rows use `B: 10.00% ... 34.07 = 3.41` / `C: 20.00% ...`; support the equals separator and distinguish VAT rows from products.
   - [ ] BIPA uses `STK | Artikel | Preis | Summe` columns and a separate coupon row such as `25% ... -3.75`; implement a dedicated column parser.
-- [ ] Replace the in-memory repository with PostgreSQL/Alembic models and migrations.
+- [ ] [#6](https://github.com/tinoviena/billa-spend-optimizer/issues/6) Replace the in-memory repository with PostgreSQL/Alembic models and migrations.
 - [ ] Add real PDF fixtures for multi-page BILLA/BIPA receipts and test split/wrapped `IC`/`CV` tokens.
 - [ ] Implement stateful line reassembly for standalone quantity, `(N)`, `(B)`, `(PT)`, and `EUR/kg` lines.
 - [ ] Parse all receipt-level coupon layouts without confusing product labels or payment lines.
